@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EENT Y4 · สรุปเนื้อหา</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/gate.js"></script>
+<style>.topic-body h4.sh{margin:16px 0 4px;font-size:15.5px;font-weight:700;color:var(--accent);border-bottom:1px solid var(--line,#e5e5e5);padding-bottom:3px}.topic-body h4.sh:first-child{margin-top:4px}</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>สรุปเนื้อหา</h1>
+  <p class="lead">รวมจาก lecture ภาควิชา (PDF + ไฟล์เสียงในคาบ) เอกสารยา มอ. และสิ่งที่ข้อสอบเก่าถามซ้ำ · กดหัวข้อเพื่อเปิด</p>
+  <div class="legend"><span><b>🔥</b> ออกบ่อยมาก</span><span><mark class="trap">ไฮไลต์เหลือง</mark> จุดที่ข้อสอบชอบหลอก/เฉลยรุ่นพี่ไม่ตรง</span><span><b>⭐</b> อาจารย์ย้ำในคาบ (จากไฟล์เสียง)</span><span><b>🧠</b> วิธีจำ · <b>🎯</b> แนวที่ข้อสอบชอบถาม</span><span>ป้ายขวา = จำนวนรุ่น (จาก MED38–51 รวม 14 รุ่น) ที่มีเรื่องนี้ใน MCQ/KF/OSCE</span></div>
+  <div class="row" style="margin-bottom:14px">
+    <input type="search" id="q" placeholder="ค้นหา เช่น hyphema, Ludwig, PTA, Hutchinson" style="flex:1;min-width:220px">
+  </div>
+  <div class="layout">
+    <aside class="card side" id="side"></aside>
+    <section>
+      <select class="catsel" id="catsel"></select>
+      <div id="content"></div>
+    </section>
+  </div>
+</main>
+<footer>เนื้อหาเรียบเรียงใหม่จาก lecture และแนวทางปัจจุบัน · ตรวจทานกับสไลด์อาจารย์อีกครั้งก่อนสอบ</footer>
+<script src="assets/common.js"></script>
+<script src="data/cats.js"></script>
+<script src="data/summary.js"></script>
+<script src="data/topics.js"></script>
+<script>
+SY4.header('summary');
+const side = document.getElementById('side'), content = document.getElementById('content'), catsel = document.getElementById('catsel'), qbox = document.getElementById('q');
+const NS = TOPICS.nsets;
+let hotOnly = SY4.store.get('sumHot', false) === true;
+let hyMode = SY4.store.get('sumHY', false) === true;
+function applyHY(root){
+  root.querySelectorAll('.topic-body').forEach(b => {
+    b.querySelectorAll('.hy-hide').forEach(e => e.classList.remove('hy-hide'));
+    if (!hyMode) return;
+    const keep = el => /🔥|🧠|🎯|⭐/.test(el.textContent) || el.querySelector('mark.trap, .co') || el.matches('h4.sh, .co, .tbl') ;
+    b.querySelectorAll('li').forEach(li => { if (!keep(li)) li.classList.add('hy-hide'); });
+    [...b.children].forEach(el => { if (el.matches('p') && !keep(el)) el.classList.add('hy-hide'); });
+    b.querySelectorAll('ul').forEach(u => { if (![...u.children].some(li => !li.classList.contains('hy-hide'))) u.classList.add('hy-hide'); });
+  });
+}
+function badge(m){
+  if (m >= 8) return `<span class="hy hot" title="มีเรื่องนี้ใน ${m} จาก ${NS} รุ่น">🔥 ออก ${m}/${NS} รุ่น</span>`;
+  if (m >= 4) return `<span class="hy warm" title="มีเรื่องนี้ใน ${m} จาก ${NS} รุ่น">★ ออก ${m}/${NS} รุ่น</span>`;
+  if (m >= 1) return `<span class="hy low">ออก ${m} รุ่น</span>`;
+  return '';
+}
+function topicHTML(t, open, extra){
+  const n = t.nq + t.nkf + t.nos;
+  const tools = n ? `<div class="topic-tools"><a class="btn sm primary" href="exam.html?tp=${t.k}">📝 ข้อสอบเก่าเรื่องนี้ (MCQ ${t.nq} · KF ${t.nkf} · OSCE ${t.nos})</a></div>` : '';
+  return `<details class="topic" data-k="${t.k}" ${open ? 'open' : ''}><summary><span class="tt">${SY4.esc(t.title)}${extra || ''}</span>${badge(t.n)}</summary><div class="topic-body">${tools}${t.html}</div></details>`;
+}
+let cur = SY4.qs().get('cat') || SY4.store.get('sumCat', CATS[0].id);
+if (!SUMMARY[cur]) cur = CATS[0].id;
+side.innerHTML = CATS.map(c => `<a href="#" data-c="${c.id}"><span>${c.icon}</span>${SY4.esc(c.name)}</a>`).join('');
+catsel.innerHTML = CATS.map(c => `<option value="${c.id}">${c.icon} ${SY4.esc(c.name)}</option>`).join('');
+side.onclick = e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); show(a.dataset.c); };
+catsel.onchange = () => show(catsel.value);
+function show(id, openK){
+  cur = id; SY4.store.set('sumCat', id); qbox.value = '';
+  history.replaceState(null, '', '?cat=' + id);
+  side.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.c === id));
+  catsel.value = id;
+  const c = SY4.cat(id), topics = SUMMARY[id] || [];
+  content.innerHTML = `
+    <div class="card sec">
+      <div class="sec-head"><h2 style="margin:0">${c.icon} ${SY4.esc(c.name)}</h2>
+        <div class="row"><a class="btn primary" href="exam.html?cat=${id}">📝 ข้อสอบหมวดนี้</a></div></div>
+      <p class="muted" style="margin:6px 0 4px">${SY4.esc(c.desc)}</p>
+      <div class="toolbar"><label><input type="checkbox" id="hymode" ${hyMode ? 'checked' : ''}> ⚡ โหมดเตรียมสอบ (เหลือเฉพาะ 🔥 จุดหลอก กล่องเตือน 🧠 🎯 ⭐ และตาราง)</label>
+        <label><input type="checkbox" id="hot" ${hotOnly ? 'checked' : ''}> แสดงเฉพาะหัวข้อที่ออก ≥8 รุ่น</label>
+        <button class="btn sm" id="openall">เปิดทั้งหมด</button><button class="btn sm" id="closeall">ปิดทั้งหมด</button></div>
+      ${topics.filter(t => !hotOnly || t.n >= 8).map((t, j) => topicHTML(t, openK ? t.k === openK : j === 0)).join('') || '<p class="muted">หมวดนี้ไม่มีหัวข้อที่ออก ≥8 รุ่น — ยกเลิกตัวกรองเพื่อดูทั้งหมด</p>'}
+    </div>`;
+  document.getElementById('hot').onchange = e => { hotOnly = e.target.checked; SY4.store.set('sumHot', hotOnly); show(cur); };
+  document.getElementById('hymode').onchange = e => { hyMode = e.target.checked; SY4.store.set('sumHY', hyMode); applyHY(content); };
+  document.getElementById('openall').onclick = () => content.querySelectorAll('details.topic').forEach(d => d.open = true);
+  document.getElementById('closeall').onclick = () => content.querySelectorAll('details.topic').forEach(d => d.open = false);
+  applyHY(content);
+  if (openK) { const d = content.querySelector(`details[data-k="${openK}"]`); if (d) d.scrollIntoView({block: 'start'}); } else window.scrollTo({top: 0});
+}
+qbox.addEventListener('input', () => {
+  const s = qbox.value.trim().toLowerCase();
+  if (s.length < 2) { show(cur); return; }
+  const hits = [];
+  CATS.forEach(c => (SUMMARY[c.id] || []).forEach(t => { if ((t.title + ' ' + t.html.replace(/<[^>]+>/g, ' ')).toLowerCase().includes(s)) hits.push([c, t]); }));
+  const re = new RegExp('(' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+  const mark = h => ('>' + h + '<').replace(/>([^<]+)</g, (m, t) => '>' + t.replace(re, '<mark>$1</mark>') + '<').slice(1, -1);
+  content.innerHTML = `<div class="card sec"><h2 style="margin:0 0 6px">ผลการค้นหา "${SY4.esc(qbox.value)}" · ${hits.length} หัวข้อ</h2>` +
+    hits.map(([c, t]) => topicHTML(Object.assign({}, t, {html: mark(t.html)}), false, ` <span class="tag">${c.icon} ${SY4.esc(c.name)}</span>`)).join('') + '</div>';
+});
+const tk = SY4.qs().get('tp');
+if (tk && TOPICS.names[tk]) show(TOPICS.names[tk][1], tk); else show(cur);
+</script>
+</body>
+</html>

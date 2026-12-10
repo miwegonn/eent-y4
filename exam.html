@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EENT Y4 · ข้อสอบเก่า</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/gate.js"></script>
+</head>
+<body>
+<main class="wrap">
+  <h1>ข้อสอบเก่า</h1>
+  <p class="lead">ข้อสอบ recall MED38–51 แยกตามหัวข้อ · MCQ ทำได้ทีละข้อพร้อมแนวคิด · KF และ OSCE กดดูแนวคำตอบทีละข้อ</p>
+  <div class="tabs"><button class="pill on" data-m="mcq">📝 MCQ <span class="n" id="nm"></span></button><button class="pill" data-m="kf">🧩 KF <span class="n" id="nk"></span></button><button class="pill" data-m="osce">🩺 OSCE <span class="n" id="no"></span></button></div>
+  <div class="card filters">
+    <div class="row">
+      <label for="set">รุ่น</label><select id="set"></select>
+      <label for="tp">หัวข้อ</label><select id="tp" style="max-width:min(340px,100%)"></select>
+      <span id="mcqOpts" class="row" style="gap:10px">
+        <label><input type="checkbox" id="shuf"> สลับลำดับ</label>
+        <label><input type="checkbox" id="onlyWrong"> เฉพาะข้อที่เคยผิด</label>
+        <label><input type="checkbox" id="onlyNew"> เฉพาะข้อที่ยังไม่ทำ</label>
+        <label><input type="checkbox" id="onlyChoice"> เฉพาะข้อที่มีตัวเลือก</label>
+      </span>
+    </div>
+    <div class="chips" id="cats" style="margin-top:8px"></div>
+  </div>
+
+  <section id="mcqView">
+    <div class="card scorebar"><span>ที่กรองอยู่</span><b id="sc">0/0</b><span class="muted" id="scp"></span><span style="flex:1"></span>
+      <button class="btn" id="toggleJump">เลือกข้อ</button><button class="btn" id="reset">ล้างผล</button></div>
+    <div class="card hidden" id="jumpBox" style="padding:12px 14px"><div class="jump" id="jump"></div></div>
+    <div id="qwrap"></div>
+    <div class="row between"><button class="btn" id="prev">← ข้อก่อนหน้า</button><button class="btn primary" id="next">ข้อถัดไป →</button></div>
+  </section>
+  <section id="kfView" class="hidden"></section>
+  <section id="osceView" class="hidden"></section>
+</main>
+<footer>ข้อสอบเป็นข้อที่รุ่นพี่จำมา ตัวเลือก/รูปบางข้อหายไป · "ไม่มีรูปในไฟล์" = โจทย์ต้องดูรูปแต่ต้นฉบับไม่มีรูป จึงให้หลักคิดแทน · ข้อที่เฉลยรุ่นพี่ต่างจากเว็บนี้มีไฮไลต์อธิบาย</footer>
+<script src="assets/common.js"></script>
+<script src="data/cats.js"></script>
+<script src="data/topics.js"></script>
+<script src="data/exam.js"></script>
+<script src="data/kf.js"></script>
+<script src="data/osce.js"></script>
+<script>
+SY4.header('exam');
+const $ = id => document.getElementById(id);
+const res = SY4.store.get('exam', {});
+const P = SY4.qs();
+const TN = TOPICS.names, TORD = Object.keys(TN);
+const fmt = s => SY4.esc(s).replace(/==(.+?)==/g, '<mark class="trap">$1</mark>');
+let mode = P.get('m') || 'mcq', cat = P.get('cat') || 'all', list = [], idx = 0;
+$('set').innerHTML = '<option value="all">ทุกรุ่น</option>' + TOPICS.sets.map(s => `<option>${s}</option>`).join('');
+function fillTopics(){
+  const cur = $('tp').value || P.get('tp') || 'all';
+  const ks = TORD.filter(k => cat === 'all' || TN[k][1] === cat);
+  $('tp').innerHTML = '<option value="all">ทุกหัวข้อ</option>' + ks.map(k => `<option value="${k}">${SY4.esc(TN[k][0])}</option>`).join('');
+  $('tp').value = ks.includes(cur) ? cur : 'all';
+}
+if (P.get('tp') && TN[P.get('tp')]) cat = TN[P.get('tp')][1];
+const SRC = () => mode === 'mcq' ? EXAM : mode === 'kf' ? KF : OSCE;
+const ordSort = a => a.slice().sort((x, y) => TORD.indexOf(x.tp) - TORD.indexOf(y.tp) || (+y.set.slice(3)) - (+x.set.slice(3)));
+function base(arr){ return arr.filter(q => ($('set').value === 'all' || q.set === $('set').value) && ($('tp').value === 'all' || q.tp === $('tp').value)); }
+function renderCats(){
+  const b = base(SRC());
+  const cs = [{id:'all', name:'ทุกหมวด', icon:'✦'}].concat(CATS.filter(c => b.some(q => q.cat === c.id) || c.id === cat));
+  $('cats').innerHTML = cs.map(c => `<button class="pill ${c.id === cat ? 'on' : ''}" data-c="${c.id}">${c.icon} ${SY4.esc(c.name)} <span class="n">${c.id === 'all' ? b.length : b.filter(q => q.cat === c.id).length}</span></button>`).join('');
+  const f = a => base(a).filter(q => cat === 'all' || q.cat === cat).length;
+  $('nm').textContent = f(EXAM); $('nk').textContent = f(KF); $('no').textContent = f(OSCE);
+}
+function setMode(m){
+  mode = m;
+  document.querySelectorAll('.tabs .pill').forEach(x => x.classList.toggle('on', x.dataset.m === m));
+  ['mcq', 'kf', 'osce'].forEach(k => $(k + 'View').classList.toggle('hidden', k !== m));
+  $('mcqOpts').style.display = m === 'mcq' ? '' : 'none';
+  build();
+}
+function build(){
+  renderCats();
+  const arr = ordSort(base(SRC()).filter(q => cat === 'all' || q.cat === cat));
+  const qs = new URLSearchParams({m: mode}); if (cat !== 'all') qs.set('cat', cat); if ($('tp').value !== 'all') qs.set('tp', $('tp').value);
+  history.replaceState(null, '', '?' + qs);
+  if (mode === 'mcq') buildMcq(arr); else if (mode === 'kf') renderKF(arr); else renderOSCE(arr);
+}
+// ---- MCQ ----
+function buildMcq(arr){
+  list = arr;
+  if ($('onlyWrong').checked) list = list.filter(q => res[q.id] && !res[q.id].c);
+  if ($('onlyNew').checked) list = list.filter(q => !res[q.id]);
+  if ($('onlyChoice').checked) list = list.filter(q => q.opts.length && q.ans);
+  if ($('shuf').checked) list = SY4.shuffle(list);
+  idx = 0; show();
+}
+function stats(){
+  const d = list.filter(q => res[q.id] && res[q.id].a), c = d.filter(q => res[q.id].c);
+  $('sc').textContent = `${c.length}/${d.length}`;
+  $('scp').textContent = `ถูก ${d.length ? Math.round(c.length / d.length * 100) : 0}% · ทำแล้ว ${list.filter(q => res[q.id]).length} จาก ${list.length} ข้อ`;
+  $('jump').innerHTML = list.map((q, i) => `<button class="${i === idx ? 'cur' : ''} ${res[q.id] ? (res[q.id].a ? (res[q.id].c ? 'c' : 'w') : 'c') : ''}" data-i="${i}" title="${q.set} · ${SY4.esc(TN[q.tp][0])}">${i + 1}</button>`).join('');
+}
+function show(){
+  stats();
+  const w = $('qwrap');
+  if (!list.length){ w.innerHTML = '<div class="card qcard">ไม่มีข้อที่ตรงกับตัวกรอง</div>'; return; }
+  const q = list[idx], c = SY4.cat(q.cat), r = res[q.id];
+  const body = q.opts.length
+    ? `<div class="opts">${q.opts.map(o => `<button class="opt" data-k="${o[0]}"><span class="k">${o[0]}</span><span>${SY4.esc(o[1])}</span></button>`).join('')}</div>`
+    : `<button class="btn primary" id="showAns" style="margin-top:12px">ดูแนวคำตอบ</button>`;
+  w.innerHTML = `<div class="card qcard">
+    <div class="qmeta"><span class="tag src">${q.set} · MCQ</span><span class="tag">${c.icon} ${SY4.esc(TN[q.tp][0])}</span><span class="muted" style="font-size:13px">ข้อที่ ${idx + 1}/${list.length}</span></div>
+    <div class="stem">${SY4.esc(q.stem)}</div>${body}<div id="exp"></div></div>`;
+  w.querySelectorAll('.opt').forEach(b => b.onclick = () => answer(q, b.dataset.k));
+  const sa = $('showAns'); if (sa) sa.onclick = () => { res[q.id] = {a: null, c: true, t: Date.now()}; SY4.store.set('exam', res); revealShort(q); stats(); };
+  if (r) { if (q.opts.length) reveal(q, r.a); else revealShort(q); }
+}
+function answer(q, k){ res[q.id] = {a: k, c: q.ans ? k === q.ans : true, t: Date.now()}; SY4.store.set('exam', res); reveal(q, k); stats(); }
+function expl(q){ return (q.t ? `<h4>แนวทางการคิด</h4><p class="think">${fmt(q.t)}</p>` : '') + (q.e ? `<h4>คำอธิบาย</h4><p>${fmt(q.e)}</p>` : ''); }
+function reveal(q, k){
+  document.querySelectorAll('#qwrap .opt').forEach(x => { x.disabled = true; if (q.ans && x.dataset.k === q.ans) x.classList.add('correct'); else if (x.dataset.k === k && q.ans) x.classList.add('wrong'); });
+  const v = !q.ans ? `<div class="verdict">ข้อนี้ไม่มีเฉลยตายตัว (โจทย์/ตัวเลือก/รูปไม่ครบ) — ดูหลักคิดด้านล่าง</div>` : `<div class="verdict ${k === q.ans ? 'ok' : 'bad'}">${k === q.ans ? 'ถูกต้อง ✓' : 'ยังไม่ใช่ — คำตอบคือ ' + q.ans}</div>`;
+  $('exp').innerHTML = `<div class="explain">${v}${q.short ? `<div class="ans-short">${fmt(q.short)}</div>` : ''}${expl(q)}</div>`;
+}
+function revealShort(q){
+  const b = $('showAns'); if (b) b.remove();
+  $('exp').innerHTML = `<div class="explain"><h4>แนวคำตอบ</h4><div class="ans-short">${fmt(q.short || q.e)}</div>${q.short ? expl(q) : ''}</div>`;
+}
+// ---- KF / OSCE ----
+function renderKF(arr){
+  $('kfView').innerHTML = arr.length ? arr.map((k, i) => `<div class="card qcard"><div class="qmeta"><span class="tag src">${k.set} · KF</span><span class="tag">${SY4.cat(k.cat).icon} ${SY4.esc(TN[k.tp][0])}</span></div>
+    <h3 style="margin:6px 0">${SY4.esc(k.title)}</h3>${k.info ? `<p class="muted">${SY4.esc(k.info)}</p>` : ''}
+    ${k.qs.map((x, j) => `${x.q ? `<div class="kf-q">${SY4.esc(x.q)}</div>` : ''}<details><summary class="btn sm">ดูแนวคำตอบ</summary><div class="kf-a">${fmt(x.a)}</div></details>`).join('')}</div>`).join('')
+    : '<div class="card qcard">ไม่มีข้อที่ตรงกับตัวกรอง</div>';
+}
+function renderOSCE(arr){
+  $('osceView').innerHTML = arr.length ? arr.map(o => `<div class="card qcard"><div class="qmeta"><span class="tag src">${o.set} · OSCE</span><span class="tag">${SY4.cat(o.cat).icon} ${SY4.esc(TN[o.tp][0])}</span></div>
+    <h3 style="margin:6px 0">${SY4.esc(o.title)}</h3>${o.task ? `<p>${SY4.esc(o.task)}</p>` : ''}
+    ${o.a ? `<details><summary class="btn sm">ดูแนวทาง</summary><div class="kf-a">${fmt(o.a)}</div></details>` : ''}</div>`).join('')
+    : '<div class="card qcard">ไม่มีข้อที่ตรงกับตัวกรอง</div>';
+}
+$('cats').onclick = e => { const b = e.target.closest('button'); if (!b) return; cat = b.dataset.c; fillTopics(); build(); };
+['set', 'tp', 'shuf', 'onlyWrong', 'onlyNew', 'onlyChoice'].forEach(id => $(id).onchange = () => build());
+document.querySelectorAll('.tabs .pill').forEach(b => b.onclick = () => setMode(b.dataset.m));
+$('next').onclick = () => { if (idx < list.length - 1){ idx++; show(); window.scrollTo({top: 0, behavior: 'smooth'}); } };
+$('prev').onclick = () => { if (idx > 0){ idx--; show(); window.scrollTo({top: 0, behavior: 'smooth'}); } };
+$('toggleJump').onclick = () => $('jumpBox').classList.toggle('hidden');
+$('jump').onclick = e => { const b = e.target.closest('button'); if (!b) return; idx = +b.dataset.i; show(); };
+$('reset').onclick = () => { if (!confirm('ล้างผลการทำข้อสอบของข้อที่กรองอยู่?')) return; list.forEach(q => delete res[q.id]); SY4.store.set('exam', res); show(); };
+document.addEventListener('keydown', e => {
+  if (mode !== 'mcq' || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowRight') $('next').click(); if (e.key === 'ArrowLeft') $('prev').click();
+  const b = document.querySelector(`#qwrap .opt[data-k="${e.key.toUpperCase()}"]:not(:disabled)`); if (b) b.click();
+});
+fillTopics(); setMode(['mcq', 'kf', 'osce'].includes(mode) ? mode : 'mcq');
+</script>
+</body>
+</html>

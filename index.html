@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EENT Y4 · PSU</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/gate.js"></script>
+</head>
+<body>
+<main class="wrap">
+  <section class="hero">
+    <p class="muted" style="margin:0">จักษุ + โสต ศอ นาสิก ปี 4 · คณะแพทยศาสตร์ ม.อ.</p>
+    <h1>อ่าน · ทบทวน · ทำข้อสอบ EENT</h1>
+    <p class="lead">สรุปเนื้อหาจาก lecture ภาควิชา ไฟล์เสียงในคาบ และโน้ตรุ่นพี่ · ข้อสอบเก่า MED38–51 แยกตามหัวข้อ (MCQ, KF, OSCE) พร้อมเฉลยและแนวคิด · ข้อสอบเก็ง</p>
+  </section>
+  <div class="grid3">
+    <a class="card feature" href="summary.html"><span class="ic">📚</span><h2>สรุปเนื้อหา</h2><p>แยกตามหมวดและหัวข้อ ป้ายบอกว่าออกสอบกี่รุ่น มีจุดหลอกและสิ่งที่อาจารย์ย้ำในคาบ</p><span class="stat" id="st-sum"></span></a>
+    <a class="card feature" href="exam.html"><span class="ic">📝</span><h2>ข้อสอบเก่า</h2><p>MCQ / KF / OSCE ทุกรุ่นที่มี เลือกดูตามหัวข้อ หมวด หรือรุ่น</p><span class="stat" id="st-ex"></span></a>
+    <a class="card feature" href="guess.html"><span class="ic">🎯</span><h2>เก็งข้อสอบ</h2><p>MCQ เก็งพร้อมเฉลยอธิบาย และ KF เก็งแบบตอบสั้น จากหัวข้อที่ออกซ้ำและสิ่งที่อาจารย์เน้น</p><span class="stat" id="st-g"></span></a>
+  </div>
+  <h2 style="margin-top:28px">หมวด</h2>
+  <p class="muted" style="margin-top:-6px">แถบสีแสดงความคืบหน้าการทำ MCQ ในหมวดนั้น (เก็บในเบราว์เซอร์นี้)</p>
+  <div class="catgrid" id="cats"></div>
+</main>
+<footer>ข้อสอบเก่าเป็นข้อสอบที่รุ่นพี่จำมา (recall) โจทย์/ตัวเลือกบางข้อไม่ครบ · เฉลยในเว็บอิง lecture และแนวทางปัจจุบัน ถ้าต่างจากเฉลยรุ่นพี่จะเขียนบอกไว้ · ข้อสอบเก็งเป็นข้อที่แต่งขึ้นใหม่ ไม่ใช่ข้อสอบจริง</footer>
+<script src="assets/common.js"></script>
+<script src="data/cats.js"></script>
+<script src="data/summary.js"></script>
+<script src="data/exam.js"></script>
+<script src="data/kf.js"></script>
+<script src="data/osce.js"></script>
+<script src="data/guess.js"></script>
+<script src="data/topics.js"></script>
+<script>
+SY4.header('home');
+const done = SY4.store.get('exam', {});
+const nt = Object.values(SUMMARY).reduce((a, t) => a + t.length, 0);
+document.getElementById('st-sum').textContent = `${CATS.length} หมวด · ${nt} หัวข้อ`;
+document.getElementById('st-ex').textContent = `${EXAM.length} MCQ · ${KF.length} KF · ${OSCE.length} OSCE · ${TOPICS.nsets} รุ่น · ทำแล้ว ${Object.keys(done).filter(k => !k.startsWith('g-')).length} ข้อ`;
+document.getElementById('st-g').textContent = `${GUESS.mcq.length} MCQ เก็ง · ${GUESS.kf.length} KF เก็ง`;
+document.getElementById('cats').innerHTML = CATS.map(c => {
+  const qs = EXAM.filter(q => q.cat === c.id); const d = qs.filter(q => done[q.id]).length;
+  const pct = qs.length ? Math.round(d / qs.length * 100) : 0;
+  return `<a class="card catcard" href="summary.html?cat=${c.id}"><span class="ic">${c.icon}</span><span style="flex:1;min-width:0"><b>${SY4.esc(c.name)}</b><small>${SY4.esc(c.desc)}</small>` +
+    (qs.length ? `<div class="bar"><i style="width:${pct}%"></i></div><small>${d}/${qs.length} ข้อ</small>` : '') + `</span></a>`;
+}).join('');
+</script>
+</body>
+</html>

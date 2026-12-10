@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EENT Y4 · เก็งข้อสอบ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/gate.js"></script>
+</head>
+<body>
+<main class="wrap">
+  <h1>เก็งข้อสอบ</h1>
+  <div class="card co co-red" style="margin-bottom:14px"><b>ข้อสอบเก็ง — ไม่ใช่ข้อสอบจริง</b><br>แต่งขึ้นจากหัวข้อที่ออกซ้ำบ่อยในข้อสอบ MED38–51 และจุดที่อาจารย์เน้นในเลคเชอร์ เพื่อฝึกเพิ่ม เฉลยอิงเลคเชอร์และแนวทางมาตรฐาน</div>
+  <div class="tabs"><button class="pill on" data-m="mcq">📝 MCQ เก็ง <span class="n" id="nm"></span></button><button class="pill" data-m="kf">🧩 KF เก็ง <span class="n" id="nk"></span></button></div>
+  <div class="card filters"><div class="chips" id="cats"></div>
+    <div class="row" style="margin-top:8px"><span class="muted" id="sc"></span><span style="flex:1"></span><button class="btn" id="reset">ล้างผล</button></div></div>
+  <div id="list"></div>
+</main>
+<footer>ข้อสอบเก็งเป็นการคาดการณ์ ไม่รับประกันว่าจะออก · ใช้คู่กับข้อสอบเก่าและสรุปเนื้อหา</footer>
+<script src="assets/common.js"></script>
+<script src="data/cats.js"></script>
+<script src="data/topics.js"></script>
+<script src="data/guess.js"></script>
+<script>
+SY4.header('guess');
+const $ = id => document.getElementById(id);
+const TN = TOPICS.names, TORD = Object.keys(TN);
+const res = SY4.store.get('guess', {});
+const fmt = s => SY4.esc(s).replace(/==(.+?)==/g, '<mark class="trap">$1</mark>');
+let mode = 'mcq', cat = 'all';
+const src = () => GUESS[mode].slice().sort((a, b) => TORD.indexOf(a.tp) - TORD.indexOf(b.tp));
+$('nm').textContent = GUESS.mcq.length; $('nk').textContent = GUESS.kf.length;
+function renderCats(){
+  const a = src();
+  const cs = [{id:'all', name:'ทุกหมวด', icon:'✦'}].concat(CATS.filter(c => a.some(q => q.cat === c.id)));
+  if (!cs.some(c => c.id === cat)) cat = 'all';
+  $('cats').innerHTML = cs.map(c => `<button class="pill ${c.id === cat ? 'on' : ''}" data-c="${c.id}">${c.icon} ${SY4.esc(c.name)} <span class="n">${c.id === 'all' ? a.length : a.filter(q => q.cat === c.id).length}</span></button>`).join('');
+}
+function score(arr){
+  if (mode !== 'mcq'){ $('sc').textContent = `${arr.length} ข้อ · กดดูแนวคำตอบทีละข้อ`; $('reset').style.display = 'none'; return; }
+  $('reset').style.display = '';
+  const d = arr.filter(q => res[q.id]), c = d.filter(q => res[q.id] === q.ans);
+  $('sc').textContent = `ทำแล้ว ${d.length}/${arr.length} · ถูก ${c.length}`;
+}
+function head(q, kind, i){ return `<div class="qmeta"><span class="tag guess">เก็ง · ${kind}</span><span class="tag">${SY4.cat(q.cat).icon} ${SY4.esc(TN[q.tp] ? TN[q.tp][0] : q.tp)}</span><span class="muted" style="font-size:13px">#${i + 1}</span></div>`; }
+function render(){
+  renderCats();
+  const arr = src().filter(q => cat === 'all' || q.cat === cat);
+  score(arr);
+  $('list').innerHTML = arr.map((q, i) => mode === 'mcq'
+    ? `<div class="card qcard" data-id="${q.id}">${head(q, 'MCQ', i)}<div class="stem">${SY4.esc(q.stem)}</div>
+       <div class="opts">${q.opts.map(o => `<button class="opt" data-k="${o[0]}"><span class="k">${o[0]}</span><span>${SY4.esc(o[1])}</span></button>`).join('')}</div><div class="exp"></div></div>`
+    : `<div class="card qcard">${head(q, 'KF', i)}<h3 style="margin:6px 0">${SY4.esc(q.title.replace(/^เก็ง KF:\s*/, ''))}</h3>${q.info ? `<p class="muted">${SY4.esc(q.info)}</p>` : ''}
+       ${q.qs.map(x => `<div class="kf-q">${SY4.esc(x.q)}</div><details><summary class="btn sm">ดูแนวคำตอบ</summary><div class="kf-a">${fmt(x.a)}</div></details>`).join('')}</div>`).join('');
+  if (mode === 'mcq') document.querySelectorAll('#list .qcard').forEach(card => {
+    const q = GUESS.mcq.find(x => x.id === card.dataset.id);
+    card.querySelectorAll('.opt').forEach(b => b.onclick = () => { res[q.id] = b.dataset.k; SY4.store.set('guess', res); reveal(card, q); score(arr); });
+    if (res[q.id]) reveal(card, q);
+  });
+}
+function reveal(card, q){
+  const k = res[q.id];
+  card.querySelectorAll('.opt').forEach(x => { x.disabled = true; if (x.dataset.k === q.ans) x.classList.add('correct'); else if (x.dataset.k === k) x.classList.add('wrong'); });
+  card.querySelector('.exp').innerHTML = `<div class="explain"><div class="verdict ${k === q.ans ? 'ok' : 'bad'}">${k === q.ans ? 'ถูกต้อง ✓' : 'ยังไม่ใช่ — คำตอบคือ ' + q.ans}</div>${q.t ? `<h4>แนวทางการคิด</h4><p class="think">${fmt(q.t)}</p>` : ''}${q.e ? `<h4>คำอธิบาย</h4><p>${fmt(q.e)}</p>` : ''}</div>`;
+}
+$('cats').onclick = e => { const b = e.target.closest('button'); if (!b) return; cat = b.dataset.c; render(); };
+document.querySelectorAll('.tabs .pill').forEach(b => b.onclick = () => { mode = b.dataset.m; document.querySelectorAll('.tabs .pill').forEach(x => x.classList.toggle('on', x === b)); render(); });
+$('reset').onclick = () => { if (!confirm('ล้างผลข้อเก็งทั้งหมด?')) return; Object.keys(res).forEach(k => delete res[k]); SY4.store.set('guess', res); render(); };
+render();
+</script>
+</body>
+</html>
