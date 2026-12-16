@@ -63,7 +63,7 @@ function fillTopics(){
 if (P.get('tp') && TN[P.get('tp')]) cat = TN[P.get('tp')][1];
 const SRC = () => mode === 'mcq' ? EXAM : mode === 'kf' ? KF : OSCE;
 const ordSort = a => a.slice().sort((x, y) => TORD.indexOf(x.tp) - TORD.indexOf(y.tp) || (+y.set.slice(3)) - (+x.set.slice(3)));
-function base(arr){ return arr.filter(q => ($('set').value === 'all' || q.set === $('set').value) && ($('tp').value === 'all' || q.tp === $('tp').value)); }
+function base(arr){ return arr.filter(q => ($('set').value === 'all' || (q.sets || [q.set]).includes($('set').value)) && ($('tp').value === 'all' || q.tp === $('tp').value)); }
 function renderCats(){
   const b = base(SRC());
   const cs = [{id:'all', name:'ทุกหมวด', icon:'✦'}].concat(CATS.filter(c => b.some(q => q.cat === c.id) || c.id === cat));
@@ -109,7 +109,7 @@ function show(){
     ? `<div class="opts">${q.opts.map(o => `<button class="opt" data-k="${o[0]}"><span class="k">${o[0]}</span><span>${SY4.esc(o[1])}</span></button>`).join('')}</div>`
     : `<button class="btn primary" id="showAns" style="margin-top:12px">ดูแนวคำตอบ</button>`;
   w.innerHTML = `<div class="card qcard">
-    <div class="qmeta"><span class="tag src">${q.set} · MCQ</span><span class="tag">${c.icon} ${SY4.esc(TN[q.tp][0])}</span><span class="muted" style="font-size:13px">ข้อที่ ${idx + 1}/${list.length}</span></div>
+    <div class="qmeta"><span class="tag src">${(q.sets || [q.set]).join(' · ')} · MCQ</span>${q.sets && q.sets.length > 1 ? `<span class="tag hot">🔁 ออกซ้ำ ${q.sets.length} รุ่น</span>` : ''}${q.fx ? '<span class="tag fx">✍️ เรียบเรียงโจทย์ใหม่</span>' : ''}<span class="tag">${c.icon} ${SY4.esc(TN[q.tp][0])}</span><span class="muted" style="font-size:13px">ข้อที่ ${idx + 1}/${list.length}</span></div>
     <div class="stem">${SY4.esc(q.stem)}</div>${body}<div id="exp"></div></div>`;
   w.querySelectorAll('.opt').forEach(b => b.onclick = () => answer(q, b.dataset.k));
   const sa = $('showAns'); if (sa) sa.onclick = () => { res[q.id] = {a: null, c: true, t: Date.now()}; SY4.store.set('exam', res); revealShort(q); stats(); };
@@ -117,14 +117,20 @@ function show(){
 }
 function answer(q, k){ res[q.id] = {a: k, c: q.ans ? k === q.ans : true, t: Date.now()}; SY4.store.set('exam', res); reveal(q, k); stats(); }
 function expl(q){ return (q.t ? `<h4>แนวทางการคิด</h4><p class="think">${fmt(q.t)}</p>` : '') + (q.e ? `<h4>คำอธิบาย</h4><p>${fmt(q.e)}</p>` : ''); }
+function origBox(q){
+  const parts = [];
+  if (q.orig) parts.push(`<p><b>${q.oset || q.set}:</b> ${SY4.esc(q.orig.stem)}${q.orig.opts && q.orig.opts.length ? '<br>' + q.orig.opts.map(o => SY4.esc(o[0] + '. ' + o[1])).join(' · ') : ' <span class="muted">(ไม่มีตัวเลือก)</span>'}</p>`);
+  (q.dups || []).forEach(d => parts.push(`<p><b>${d.set}:</b> ${SY4.esc(d.stem)}</p>`));
+  return parts.length ? `<details class="orig"><summary>ดูโจทย์ต้นฉบับที่รุ่นพี่จำมา${q.dups ? ' (' + (q.dups.length + 1) + ' รุ่น)' : ''}</summary>${parts.join('')}<p class="muted" style="font-size:13px">ส่วนที่ไม่ตรงกับต้นฉบับ (ภาษา ตัวเลือก รายละเอียดภาพ) เป็นการเรียบเรียงเพิ่มให้ทำเป็นข้อสอบได้</p></details>` : '';
+}
 function reveal(q, k){
   document.querySelectorAll('#qwrap .opt').forEach(x => { x.disabled = true; if (q.ans && x.dataset.k === q.ans) x.classList.add('correct'); else if (x.dataset.k === k && q.ans) x.classList.add('wrong'); });
   const v = !q.ans ? `<div class="verdict">ข้อนี้ไม่มีเฉลยตายตัว (โจทย์/ตัวเลือก/รูปไม่ครบ) — ดูหลักคิดด้านล่าง</div>` : `<div class="verdict ${k === q.ans ? 'ok' : 'bad'}">${k === q.ans ? 'ถูกต้อง ✓' : 'ยังไม่ใช่ — คำตอบคือ ' + q.ans}</div>`;
-  $('exp').innerHTML = `<div class="explain">${v}${q.short ? `<div class="ans-short">${fmt(q.short)}</div>` : ''}${expl(q)}</div>`;
+  $('exp').innerHTML = `<div class="explain">${v}${q.short ? `<div class="ans-short">${fmt(q.short)}</div>` : ''}${expl(q)}${origBox(q)}</div>`;
 }
 function revealShort(q){
   const b = $('showAns'); if (b) b.remove();
-  $('exp').innerHTML = `<div class="explain"><h4>แนวคำตอบ</h4><div class="ans-short">${fmt(q.short || q.e)}</div>${q.short ? expl(q) : ''}</div>`;
+  $('exp').innerHTML = `<div class="explain"><h4>แนวคำตอบ</h4><div class="ans-short">${fmt(q.short || q.e)}</div>${q.short ? expl(q) : ''}${origBox(q)}</div>`;
 }
 // ---- KF / OSCE ----
 function renderKF(arr){
