@@ -272,3 +272,12 @@ details.topic{scroll-margin-top:72px}
 :root[data-theme="dark"] .tag.fx{color:#fbbf24}:root[data-theme="dark"] .tag.hot{color:#fca5a5}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tag.fx{color:#fbbf24}:root:not([data-theme="light"]) .tag.hot{color:#fca5a5}}
 details.orig{margin-top:12px;border-top:1px dashed var(--line);padding-top:8px}details.orig summary{cursor:pointer;color:var(--ink-3);font-size:14px}details.orig p{margin:6px 0;font-size:14px}
+.kf-a{white-space:pre-line}
+.yr-head{font-size:20px;margin:22px 0 8px;display:flex;gap:10px;align-items:baseline}
+.yr-head .muted{font-size:14px;font-weight:400}
+.chips.years{gap:6px;flex-wrap:wrap;overflow:visible}
+.yeargrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}
+.yearcard{display:flex;flex-direction:column;gap:2px;padding:12px 14px;text-decoration:none;color:inherit}
+.yearcard b{font-size:17px}
+.yearcard small{color:var(--ink-3)}
+.qcard h3,.qcard p,.kf-a,.kf-q{overflow-wrap:anywhere}
