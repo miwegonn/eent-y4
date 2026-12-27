@@ -25,9 +25,9 @@
     const links = [['index.html','หน้าแรก','home'],['summary.html','สรุปเนื้อหา','summary'],['exam.html','ข้อสอบเก่า','exam'],['guess.html','เก็งข้อสอบ','guess']];
     const el = document.createElement('header');
     el.className = 'topbar';
-    el.innerHTML = '<div class="topbar-in"><a class="brand" href="index.html"><span class="logo">👁</span><span>EENT Y4<span class="full"> · PSU</span></span></a>' +
+    el.innerHTML = '<div class="topbar-in"><a class="brand" href="index.html"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><span>EENT Y4<span class="full"> · PSU</span></span></a>' +
       '<nav class="nav">' + links.map(l => `<a href="${l[0]}" class="${l[2] === active ? 'on' : ''}">${l[1]}</a>`).join('') + '</nav>' +
-      '<button class="theme-btn" title="สลับโหมดมืด/สว่าง" aria-label="toggle theme">◐</button></div>';
+      '<button class="theme-btn" title="สลับโหมดมืด/สว่าง" aria-label="สลับโหมดมืด/สว่าง"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>';
     document.body.prepend(el);
     el.querySelector('.theme-btn').onclick = window.SY4.toggleTheme;
     const on = el.querySelector('.nav a.on'); if (on) { const nv = el.querySelector('.nav'); nv.scrollLeft = on.offsetLeft - nv.offsetLeft - (nv.clientWidth - on.offsetWidth) / 2; }
