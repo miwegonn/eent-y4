@@ -12,12 +12,10 @@
 <body>
 <main class="wrap">
   <h1>ข้อสอบเก่า</h1>
-  <p class="lead">ข้อสอบ recall MED38–51 แยกตามรุ่น (ข้อที่ออกซ้ำเก็บไว้ในรุ่นล่าสุดที่ออก) · MCQ ทำได้ทีละข้อพร้อมแนวคิด · KF และ OSCE กดดูแนวคำตอบทีละข้อ</p>
+  <p class="lead">ข้อสอบ recall MED38–51 รวมทุกรุ่น เรียงตามหัวข้อ · ข้อที่ออกซ้ำรวมเป็นข้อเดียว และบอกไว้ในข้อว่าออกรุ่นไหนบ้าง · MCQ ทำได้ทีละข้อพร้อมแนวคิด · KF และ OSCE กดดูแนวคำตอบทีละข้อ</p>
   <div class="tabs"><button class="pill on" data-m="mcq">📝 MCQ <span class="n" id="nm"></span></button><button class="pill" data-m="kf">🧩 KF <span class="n" id="nk"></span></button><button class="pill" data-m="osce">🩺 OSCE <span class="n" id="no"></span></button></div>
   <div class="card filters">
-    <div class="chips years" id="years" style="margin-bottom:10px"></div>
     <div class="row">
-      <label><input type="checkbox" id="byTopic"> เรียงตามหัวข้อ</label>
       <label for="tp">หัวข้อ</label><select id="tp" style="max-width:min(340px,100%)"></select>
       <span id="mcqOpts" class="row" style="gap:10px">
         <label><input type="checkbox" id="shuf"> สลับลำดับ</label>
@@ -54,7 +52,6 @@ const P = SY4.qs();
 const TN = TOPICS.names, TORD = Object.keys(TN);
 const fmt = s => SY4.esc(s).replace(/==(.+?)==/g, '<mark class="trap">$1</mark>');
 let mode = P.get('m') || 'mcq', cat = P.get('cat') || 'all', list = [], idx = 0;
-let yr = TOPICS.sets.includes(P.get('set')) ? P.get('set') : 'all';
 function fillTopics(){
   const cur = $('tp').value || P.get('tp') || 'all';
   const ks = TORD.filter(k => cat === 'all' || TN[k][1] === cat);
@@ -64,18 +61,11 @@ function fillTopics(){
 if (P.get('tp') && TN[P.get('tp')]) cat = TN[P.get('tp')][1];
 const SRC = () => mode === 'mcq' ? EXAM : mode === 'kf' ? KF : OSCE;
 const yn = q => +q.set.slice(3);
-const ordSort = a => a.slice().sort($('byTopic').checked
-  ? (x, y) => TORD.indexOf(x.tp) - TORD.indexOf(y.tp) || yn(y) - yn(x) || (x.no || 0) - (y.no || 0)
-  : (x, y) => yn(y) - yn(x) || (x.no || 0) - (y.no || 0));
-const older = q => (q.sets || [q.set]).filter(s => s !== q.set);
-const hotTag = q => older(q).length ? `<span class="tag hot">🔁 เคยออก ${older(q).join(' · ')}</span>` : '';
+const ordSort = a => a.slice().sort((x, y) => TORD.indexOf(x.tp) - TORD.indexOf(y.tp) || yn(y) - yn(x) || (x.no || 0) - (y.no || 0));
+const allSets = q => (q.sets && q.sets.length ? q.sets : [q.set]).slice().sort((a, b) => +b.slice(3) - +a.slice(3));
+const yrNote = (q, kind) => { const ss = allSets(q); return `<span class="tag src">${kind}</span><span class="tag ${ss.length > 1 ? 'hot' : ''}">${ss.length > 1 ? '🔁 ออกซ้ำ ' + ss.length + ' รุ่น: ' : '📅 ออกสอบ '}${ss.join(' · ')}</span>`; };
 function inTopic(arr){ return arr.filter(q => ($('tp').value === 'all' || q.tp === $('tp').value) && (cat === 'all' || q.cat === cat)); }
-function base(arr){ return arr.filter(q => (yr === 'all' || q.set === yr) && ($('tp').value === 'all' || q.tp === $('tp').value)); }
-function renderYears(){
-  const a = inTopic(SRC());
-  const ys = TOPICS.sets.filter(s => a.some(q => q.set === s) || s === yr);
-  $('years').innerHTML = `<button class="pill ${yr === 'all' ? 'on' : ''}" data-y="all">ทุกรุ่น <span class="n">${a.length}</span></button>` + ys.map(s => `<button class="pill ${s === yr ? 'on' : ''}" data-y="${s}">${s} <span class="n">${a.filter(q => q.set === s).length}</span></button>`).join('');
-}
+function base(arr){ return arr.filter(q => $('tp').value === 'all' || q.tp === $('tp').value); }
 function renderCats(){
   const b = base(SRC());
   const cs = [{id:'all', name:'ทุกหมวด', icon:'✦'}].concat(CATS.filter(c => b.some(q => q.cat === c.id) || c.id === cat));
@@ -91,9 +81,9 @@ function setMode(m){
   build();
 }
 function build(){
-  renderCats(); renderYears();
+  renderCats();
   const arr = ordSort(base(SRC()).filter(q => cat === 'all' || q.cat === cat));
-  const qs = new URLSearchParams({m: mode}); if (yr !== 'all') qs.set('set', yr); if (cat !== 'all') qs.set('cat', cat); if ($('tp').value !== 'all') qs.set('tp', $('tp').value);
+  const qs = new URLSearchParams({m: mode}); if (cat !== 'all') qs.set('cat', cat); if ($('tp').value !== 'all') qs.set('tp', $('tp').value);
   history.replaceState(null, '', '?' + qs);
   if (mode === 'mcq') buildMcq(arr); else if (mode === 'kf') renderKF(arr); else renderOSCE(arr);
 }
@@ -121,7 +111,7 @@ function show(){
     ? `<div class="opts">${q.opts.map(o => `<button class="opt" data-k="${o[0]}"><span class="k">${o[0]}</span><span>${SY4.esc(o[1])}</span></button>`).join('')}</div>`
     : `<button class="btn primary" id="showAns" style="margin-top:12px">ดูแนวคำตอบ</button>`;
   w.innerHTML = `<div class="card qcard">
-    <div class="qmeta"><span class="tag src">${q.set} · MCQ</span>${hotTag(q)}${q.fx ? '<span class="tag fx">✍️ เรียบเรียงโจทย์ใหม่</span>' : ''}<span class="tag">${c.icon} ${SY4.esc(TN[q.tp][0])}</span><span class="muted" style="font-size:13px">ข้อที่ ${idx + 1}/${list.length}</span></div>
+    <div class="qmeta">${yrNote(q, 'MCQ')}${q.fx ? '<span class="tag fx">✍️ เรียบเรียงโจทย์ใหม่</span>' : ''}<span class="tag">${c.icon} ${SY4.esc(TN[q.tp][0])}</span><span class="muted" style="font-size:13px">ข้อที่ ${idx + 1}/${list.length}</span></div>
     <div class="stem">${SY4.esc(q.stem)}</div>${body}<div id="exp"></div></div>`;
   w.querySelectorAll('.opt').forEach(b => b.onclick = () => answer(q, b.dataset.k));
   const sa = $('showAns'); if (sa) sa.onclick = () => { res[q.id] = {a: null, c: true, t: Date.now()}; SY4.store.set('exam', res); revealShort(q); stats(); };
@@ -145,23 +135,22 @@ function revealShort(q){
   $('exp').innerHTML = `<div class="explain"><h4>แนวคำตอบ</h4><div class="ans-short">${fmt(q.short || q.e)}</div>${q.short ? expl(q) : ''}${origBox(q)}</div>`;
 }
 // ---- KF / OSCE ----
-const yrHead = (arr, i) => !$('byTopic').checked && (i === 0 || arr[i - 1].set !== arr[i].set) ? `<h2 class="yr-head">${arr[i].set} <span class="muted">${arr.filter(x => x.set === arr[i].set).length} ข้อ</span></h2>` : '';
-const dupBox = x => x.dups && x.dups.length ? `<details class="orig"><summary>โจทย์เดียวกันที่เคยออกรุ่นก่อน (${x.dups.length})</summary>${x.dups.map(d => `<p><b>${d.set}:</b> ${SY4.esc(d.title)}${d.info ? ` — <span class="muted">${SY4.esc(d.info)}</span>` : ''}</p>`).join('')}<p class="muted" style="font-size:13px">รวมเป็นข้อเดียว เก็บไว้ในรุ่นล่าสุด${x.rset ? ` · แนวคำตอบหลักมาจาก ${x.rset} (ละเอียดสุด)` : ''} · คำถาม/คำตอบที่มี MEDxx กำกับ = ส่วนที่รุ่นนั้นถามหรือเล่าเพิ่ม</p></details>` : '';
+const tpHead = (arr, i) => $('tp').value === 'all' && (i === 0 || arr[i - 1].tp !== arr[i].tp) ? `<h2 class="yr-head">${SY4.cat(arr[i].cat).icon} ${SY4.esc(TN[arr[i].tp][0])} <span class="muted">${arr.filter(x => x.tp === arr[i].tp).length} ข้อ</span></h2>` : '';
+const dupBox = x => x.dups && x.dups.length ? `<details class="orig"><summary>โจทย์ฉบับที่รุ่นอื่นจำมา (${x.dups.length})</summary>${x.dups.map(d => `<p><b>${d.set}:</b> ${SY4.esc(d.title)}${d.info ? ` — <span class="muted">${SY4.esc(d.info)}</span>` : ''}</p>`).join('')}<p class="muted" style="font-size:13px">รวมเป็นข้อเดียว${x.rset ? ` · แนวคำตอบหลักมาจาก ${x.rset} (ละเอียดสุด)` : ''} · คำถาม/คำตอบที่มี MEDxx กำกับ = ส่วนที่รุ่นนั้นถามหรือเล่าเพิ่ม</p></details>` : '';
 function renderKF(arr){
-  $('kfView').innerHTML = arr.length ? arr.map((k, i) => `${yrHead(arr, i)}<div class="card qcard"><div class="qmeta"><span class="tag src">${k.set} · KF</span>${hotTag(k)}<span class="tag">${SY4.cat(k.cat).icon} ${SY4.esc(TN[k.tp][0])}</span></div>
+  $('kfView').innerHTML = arr.length ? arr.map((k, i) => `${tpHead(arr, i)}<div class="card qcard"><div class="qmeta">${yrNote(k, 'KF')}<span class="tag">${SY4.cat(k.cat).icon} ${SY4.esc(TN[k.tp][0])}</span></div>
     <h3 style="margin:6px 0">${SY4.esc(k.title)}</h3>${k.info ? `<p class="muted">${SY4.esc(k.info)}</p>` : ''}
     ${k.qs.map((x, j) => `${x.q ? `<div class="kf-q">${SY4.esc(x.q)}</div>` : ''}<details><summary class="btn sm">ดูแนวคำตอบ</summary><div class="kf-a">${fmt(x.a)}</div></details>`).join('')}${dupBox(k)}</div>`).join('')
     : '<div class="card qcard">ไม่มีข้อที่ตรงกับตัวกรอง</div>';
 }
 function renderOSCE(arr){
-  $('osceView').innerHTML = arr.length ? arr.map((o, i) => `${yrHead(arr, i)}<div class="card qcard"><div class="qmeta"><span class="tag src">${o.set} · OSCE</span>${hotTag(o)}<span class="tag">${SY4.cat(o.cat).icon} ${SY4.esc(TN[o.tp][0])}</span></div>
+  $('osceView').innerHTML = arr.length ? arr.map((o, i) => `${tpHead(arr, i)}<div class="card qcard"><div class="qmeta">${yrNote(o, 'OSCE')}<span class="tag">${SY4.cat(o.cat).icon} ${SY4.esc(TN[o.tp][0])}</span></div>
     <h3 style="margin:6px 0">${SY4.esc(o.title)}</h3>${o.task ? `<p>${SY4.esc(o.task)}</p>` : ''}
     ${o.a ? `<details><summary class="btn sm">ดูแนวทาง</summary><div class="kf-a">${fmt(o.a)}</div></details>` : ''}${dupBox(o)}</div>`).join('')
     : '<div class="card qcard">ไม่มีข้อที่ตรงกับตัวกรอง</div>';
 }
-$('years').onclick = e => { const b = e.target.closest('button'); if (!b) return; yr = b.dataset.y; build(); };
 $('cats').onclick = e => { const b = e.target.closest('button'); if (!b) return; cat = b.dataset.c; fillTopics(); build(); };
-['byTopic', 'tp', 'shuf', 'onlyWrong', 'onlyNew', 'onlyChoice'].forEach(id => $(id).onchange = () => build());
+['tp', 'shuf', 'onlyWrong', 'onlyNew', 'onlyChoice'].forEach(id => $(id).onchange = () => build());
 document.querySelectorAll('.tabs .pill').forEach(b => b.onclick = () => setMode(b.dataset.m));
 $('next').onclick = () => { if (idx < list.length - 1){ idx++; show(); window.scrollTo({top: 0, behavior: 'smooth'}); } };
 $('prev').onclick = () => { if (idx > 0){ idx--; show(); window.scrollTo({top: 0, behavior: 'smooth'}); } };

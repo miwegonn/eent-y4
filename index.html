@@ -40,13 +40,9 @@
     <a class="card feature" href="summary.html"><span class="ic">📚</span><h2>สรุปเนื้อหา</h2><p>แยกตามหมวดและหัวข้อ ป้ายบอกว่าออกสอบกี่รุ่น มีจุดหลอก สิ่งที่อาจารย์ย้ำในคาบ และผังตัดสินใจในหัวข้อ</p><span class="stat" id="st-sum"></span></a>
     <a class="card feature" href="flows.html"><span class="ic">🧭</span><h2>ผังตัดสินใจ</h2><p>Clinical flowchart แบบคลิกได้ ทีละขั้นจากอาการถึงการรักษา พร้อม red flag และจุดหลอก</p><span class="stat" id="st-fl"></span></a>
     <a class="card feature" href="flashcards.html"><span class="ic">🃏</span><h2>Flashcard &amp; Quiz</h2><p>คำถาม "ทำไม" เน้นกลไก และ quiz แนว concept</p><span class="stat" id="st-fc"></span></a>
-    <a class="card feature" href="exam.html"><span class="ic">📝</span><h2>ข้อสอบเก่า</h2><p>MCQ / KF / OSCE แยกตามรุ่น ข้อที่ออกซ้ำเก็บไว้ในรุ่นล่าสุด พร้อมคำอธิบายและแนวทางการคิด</p><span class="stat" id="st-ex"></span></a>
+    <a class="card feature" href="exam.html"><span class="ic">📝</span><h2>ข้อสอบเก่า</h2><p>MCQ / KF / OSCE รวมทุกรุ่น เรียงตามหัวข้อ ข้อที่ออกซ้ำรวมเป็นข้อเดียวและบอกว่าออกรุ่นไหนบ้าง พร้อมคำอธิบายและแนวทางการคิด</p><span class="stat" id="st-ex"></span></a>
     <a class="card feature" href="guess.html"><span class="ic">🎯</span><h2>เก็งข้อสอบ</h2><p>MCQ เก็งพร้อมเฉลยอธิบาย และ KF เก็งแบบตอบสั้น จากหัวข้อที่ออกซ้ำและสิ่งที่อาจารย์เน้น</p><span class="stat" id="st-g"></span></a>
   </div>
-
-  <h2 style="margin-top:28px">ข้อสอบรายรุ่น</h2>
-  <p class="muted" style="margin-top:-6px">กดรุ่นเพื่อทำข้อสอบชุดนั้น · ตัวเลข = MCQ / KF / OSCE (ข้อที่ออกซ้ำนับไว้ในรุ่นล่าสุด)</p>
-  <div class="yeargrid" id="years"></div>
 
   <h2 style="margin-top:28px">หมวด · ผลข้อสอบเก่า</h2>
   <p class="muted" style="margin-top:-6px">แถบสี: <span style="color:var(--ok)">เขียว = ถูก</span> · <span style="color:var(--bad)">แดง = ผิด</span> · เทา = ยังไม่ทำ (เก็บในเบราว์เซอร์นี้) · กดที่แถบเพื่อทำข้อสอบหมวดนั้น <span id="demoNote"></span></p>
@@ -73,10 +69,8 @@ const topics = Object.values(SUMMARY).reduce((a, t) => a + t.length, 0);
 document.getElementById('st-sum').textContent = `${CATS.length} หมวด · ${topics} หัวข้อ`;
 document.getElementById('st-fl').textContent = `${FLOWS.length} ผัง · ${FLOWS.reduce((a, f) => a + f.steps.reduce((b, s) => b + s.nodes.length, 0), 0)} กล่อง`;
 document.getElementById('st-fc').textContent = `${FLASH.length} flashcards · ${QUIZ.length} quiz`;
-document.getElementById('st-ex').textContent = `${EXAM.length} MCQ · ${KF.length} KF · ${OSCE.length} OSCE · ${TOPICS.nsets} รุ่น · ทำแล้ว ${EXAM.filter(q => done[q.id]).length} ข้อ`;
+document.getElementById('st-ex').textContent = `${EXAM.length} MCQ · ${KF.length} KF · ${OSCE.length} OSCE · MED38–51 · ทำแล้ว ${EXAM.filter(q => done[q.id]).length} ข้อ`;
 document.getElementById('st-g').textContent = `${GUESS.mcq.length} MCQ เก็ง · ${GUESS.kf.length} KF เก็ง`;
-const cnt = (A, y) => A.filter(x => x.set === y).length;
-document.getElementById('years').innerHTML = TOPICS.sets.map(y => `<a class="card yearcard" href="exam.html?set=${y}${cnt(EXAM, y) ? '' : cnt(KF, y) ? '&m=kf' : '&m=osce'}"><b>${y}</b><small>${cnt(EXAM, y)} / ${cnt(KF, y)} / ${cnt(OSCE, y)}</small></a>`).join('');
 const demo = new URLSearchParams(location.search).has('demo');
 let res = done;
 if (demo) { // ข้อมูลตัวอย่างเพื่อดูหน้าตา (ไม่บันทึก)
