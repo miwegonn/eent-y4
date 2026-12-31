@@ -6,7 +6,6 @@
 <title>EENT Y4 · สรุปเนื้อหา</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/font.css">
 <link rel="stylesheet" href="assets/style.css">
 <script src="assets/gate.js"></script>
 <style>.topic-body h4.sh{margin:16px 0 4px;font-size:15.5px;font-weight:700;color:var(--accent);border-bottom:1px solid var(--line,#e5e5e5);padding-bottom:3px}.topic-body h4.sh:first-child{margin-top:4px}</style>
@@ -32,20 +31,26 @@
 <script src="data/cats.js"></script>
 <script src="data/summary.js"></script>
 <script src="data/topics.js"></script>
+<script src="data/flows.js"></script>
+<script src="data/flash.js"></script>
+<script src="assets/flow.js"></script>
 <script>
 SY4.header('summary');
 const side = document.getElementById('side'), content = document.getElementById('content'), catsel = document.getElementById('catsel'), qbox = document.getElementById('q');
 const NS = TOPICS.nsets;
 let hotOnly = SY4.store.get('sumHot', false) === true;
 let hyMode = SY4.store.get('sumHY', false) === true;
+const FL = {}; FLOWS.forEach(f => FL[f.id] = f);
+function flowBox(fid){ const f = FL[fid]; return `<details class="flowwrap" open><summary>🧭 ผังตัดสินใจ: ${SY4.esc(f.title)} <small>· คลิกกล่องเพื่อดูรายละเอียด</small></summary><div data-f="${fid}"></div></details>`; }
+function renderFlows(root){ root.querySelectorAll('[data-f]').forEach(d => { if (!d.dataset.done) { d.dataset.done = 1; SY4.flow(d, FL[d.dataset.f]); } }); }
 function applyHY(root){
   root.querySelectorAll('.topic-body').forEach(b => {
     b.querySelectorAll('.hy-hide').forEach(e => e.classList.remove('hy-hide'));
     if (!hyMode) return;
     const keep = el => /🔥|🧠|🎯|⭐/.test(el.textContent) || el.querySelector('mark.trap, .co') || el.matches('h4.sh, .co, .tbl') ;
-    b.querySelectorAll('li').forEach(li => { if (!keep(li)) li.classList.add('hy-hide'); });
+    b.querySelectorAll('li').forEach(li => { if (!li.closest('.flow') && !keep(li)) li.classList.add('hy-hide'); });
     [...b.children].forEach(el => { if (el.matches('p') && !keep(el)) el.classList.add('hy-hide'); });
-    b.querySelectorAll('ul').forEach(u => { if (![...u.children].some(li => !li.classList.contains('hy-hide'))) u.classList.add('hy-hide'); });
+    b.querySelectorAll('ul').forEach(u => { if (!u.closest('.flow') && ![...u.children].some(li => !li.classList.contains('hy-hide'))) u.classList.add('hy-hide'); });
   });
 }
 function badge(m){
@@ -57,7 +62,8 @@ function badge(m){
 function topicHTML(t, open, extra){
   const n = t.nq + t.nkf + t.nos;
   const tools = n ? `<div class="topic-tools"><a class="btn sm primary" href="exam.html?tp=${t.k}">📝 ข้อสอบเก่าเรื่องนี้ (MCQ ${t.nq} · KF ${t.nkf} · OSCE ${t.nos})</a></div>` : '';
-  return `<details class="topic" data-k="${t.k}" ${open ? 'open' : ''}><summary><span class="tt">${SY4.esc(t.title)}${extra || ''}</span>${badge(t.n)}</summary><div class="topic-body">${tools}${t.html}</div></details>`;
+  const fl = (t.flow || []).map(flowBox).join('');
+  return `<details class="topic" data-k="${t.k}" ${open ? 'open' : ''}><summary><span class="tt">${SY4.esc(t.title)}${extra || ''}</span>${badge(t.n)}</summary><div class="topic-body">${tools}${fl}${t.html}</div></details>`;
 }
 let cur = SY4.qs().get('cat') || SY4.store.get('sumCat', CATS[0].id);
 if (!SUMMARY[cur]) cur = CATS[0].id;
@@ -74,8 +80,9 @@ function show(id, openK){
   content.innerHTML = `
     <div class="card sec">
       <div class="sec-head"><h2 style="margin:0">${c.icon} ${SY4.esc(c.name)}</h2>
-        <div class="row"><a class="btn primary" href="exam.html?cat=${id}">📝 ข้อสอบหมวดนี้</a></div></div>
+        <div class="row">${FLASH.some(x => x.cat === id) ? `<a class="btn" href="flashcards.html?cat=${id}">🃏 Flashcard</a>` : ''}<a class="btn primary" href="exam.html?cat=${id}">📝 ข้อสอบหมวดนี้</a></div></div>
       <p class="muted" style="margin:6px 0 4px">${SY4.esc(c.desc)}</p>
+      ${FLOWS.some(f => f.cat === id) ? `<div class="flowchips">🧭 ผังตัดสินใจในหมวดนี้: ${FLOWS.filter(f => f.cat === id).map(f => `<a href="#" data-goto="${f.k}">${SY4.esc(f.title.split(':')[0])}</a>`).join('')}</div>` : ''}
       <div class="toolbar"><label><input type="checkbox" id="hymode" ${hyMode ? 'checked' : ''}> ⚡ โหมดเตรียมสอบ (เหลือเฉพาะ 🔥 จุดหลอก กล่องเตือน 🧠 🎯 ⭐ และตาราง)</label>
         <label><input type="checkbox" id="hot" ${hotOnly ? 'checked' : ''}> แสดงเฉพาะหัวข้อที่ออก ≥8 รุ่น</label>
         <button class="btn sm" id="openall">เปิดทั้งหมด</button><button class="btn sm" id="closeall">ปิดทั้งหมด</button></div>
@@ -85,7 +92,8 @@ function show(id, openK){
   document.getElementById('hymode').onchange = e => { hyMode = e.target.checked; SY4.store.set('sumHY', hyMode); applyHY(content); };
   document.getElementById('openall').onclick = () => content.querySelectorAll('details.topic').forEach(d => d.open = true);
   document.getElementById('closeall').onclick = () => content.querySelectorAll('details.topic').forEach(d => d.open = false);
-  applyHY(content);
+  content.querySelectorAll('[data-goto]').forEach(a => a.onclick = ev => { ev.preventDefault(); let d = content.querySelector(`details.topic[data-k="${a.dataset.goto}"]`); if (!d && hotOnly) { hotOnly = false; SY4.store.set('sumHot', false); show(cur, a.dataset.goto); return; } if (d) { d.open = true; d.scrollIntoView({behavior: 'smooth', block: 'start'}); } });
+  renderFlows(content); applyHY(content);
   if (openK) { const d = content.querySelector(`details[data-k="${openK}"]`); if (d) d.scrollIntoView({block: 'start'}); } else window.scrollTo({top: 0});
 }
 qbox.addEventListener('input', () => {
@@ -96,7 +104,7 @@ qbox.addEventListener('input', () => {
   const re = new RegExp('(' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
   const mark = h => ('>' + h + '<').replace(/>([^<]+)</g, (m, t) => '>' + t.replace(re, '<mark>$1</mark>') + '<').slice(1, -1);
   content.innerHTML = `<div class="card sec"><h2 style="margin:0 0 6px">ผลการค้นหา "${SY4.esc(qbox.value)}" · ${hits.length} หัวข้อ</h2>` +
-    hits.map(([c, t]) => topicHTML(Object.assign({}, t, {html: mark(t.html)}), false, ` <span class="tag">${c.icon} ${SY4.esc(c.name)}</span>`)).join('') + '</div>';
+    hits.map(([c, t]) => topicHTML(Object.assign({}, t, {flow: [], html: mark(t.html)}), false, ` <span class="tag">${c.icon} ${SY4.esc(c.name)}</span>`)).join('') + '</div>';
 });
 const tk = SY4.qs().get('tp');
 if (tk && TOPICS.names[tk]) show(TOPICS.names[tk][1], tk); else show(cur);
